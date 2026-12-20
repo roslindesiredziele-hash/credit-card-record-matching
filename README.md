@@ -73,6 +73,8 @@ The course assignment describes the two 20,000-record dumps and the matching tas
 
 The CSVs contain masked card-number fields and card-security/PIN-like columns. Their synthetic status and permission for public redistribution have not been independently confirmed. For that reason, the raw CSVs are removed from the repository's current tracked files and ignored locally. The repository retains the algorithm and tests, which use small fabricated records in memory.
 
+**Input-schema discrepancy to resolve:** the copy of `carddump1.csv` previously committed in this repository contained 20,000 rows but only the card-number column was populated; the expiry-date, verification-code, PIN, and network columns were empty. That file cannot satisfy the sorted-by-expiry-and-PIN precondition checked by `LinearSortBasedMatch`. The assignment description supplied separately says the first dump is ordered by expiry date and PIN, which conflicts with the committed file's actual schema. The automated tests use small in-memory fixtures and do not establish that the current Moodle download matches this precondition. Do not claim end-to-end validation against the teacher-provided data until the exact downloaded files and their schema have been checked.
+
 **History caveat:** removing files from the current branch does not erase their contents from earlier Git commits, forks, or existing clones. This PR does not rewrite repository history. Do not describe the dataset exposure as fully remediated until the old blobs have been dealt with separately if the instructor/university or a security review requires that.
 
 ## Project structure
