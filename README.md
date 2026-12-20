@@ -66,7 +66,11 @@ The benchmark expects two local input files:
     data/carddump1.csv
     data/carddump2.csv
 
-Obtain the files through the University of Łódź Moodle course page for **Algorithms I, Assignment I, Task 1B**. Create the directory and place the files at those paths: They are intentionally excluded from this public repository; do not commit or redistribute them unless the instructor or university explicitly confirms that public redistribution is permitted.
+Obtain the files through the University of Łódź Moodle course page for **Algorithms I, Assignment I, Task 1B**. Create the input directory and place the files at those paths:
+
+    mkdir -p data
+
+The raw files are intentionally excluded from this public repository; do not commit or redistribute them unless the instructor or university explicitly confirms that public redistribution is permitted.
 
 Run from the repository root:
 
