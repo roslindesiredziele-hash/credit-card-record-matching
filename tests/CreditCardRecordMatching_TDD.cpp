@@ -7,6 +7,7 @@
 
 #include <vector>
 #include <string>
+#include <stdexcept>
 
 TEST_CASE("ReconstructCardNumber combines card parts")
 {
@@ -204,4 +205,52 @@ TEST_CASE("CardRecord fields are stored correctly", "[record]")
     REQUIRE(card.verificationCode == "123");
     REQUIRE(card.pin == "4321");
     REQUIRE(card.issuingNetwork == "Visa");
+}
+
+TEST_CASE("Matching empty dumps returns an empty result")
+{
+    const std::vector<CardRecord> empty;
+    REQUIRE(MergeSortBasedMatch(empty, empty).empty());
+    REQUIRE(LinearSortBasedMatch(empty, empty).empty());
+}
+
+TEST_CASE("Matching rejects unequal dump sizes")
+{
+    std::vector<CardRecord> first(1);
+    std::vector<CardRecord> second;
+    REQUIRE_THROWS_AS(MergeSortBasedMatch(first, second), std::invalid_argument);
+    REQUIRE_THROWS_AS(LinearSortBasedMatch(first, second), std::invalid_argument);
+}
+
+TEST_CASE("Matching rejects records with no matching key")
+{
+    std::vector<CardRecord> first = {
+        {"123456789012345", "01/2025", "", "1234", ""}
+    };
+    std::vector<CardRecord> second = {
+        {"6789", "02/2025", "", "1234", ""}
+    };
+    REQUIRE_THROWS_AS(MergeSortBasedMatch(first, second), std::invalid_argument);
+    REQUIRE_THROWS_AS(LinearSortBasedMatch(first, second), std::invalid_argument);
+}
+
+TEST_CASE("Matching rejects duplicate keys as ambiguous")
+{
+    std::vector<CardRecord> first = {
+        {"123456789012345", "01/2025", "", "1234", ""},
+        {"999999999999999", "01/2025", "", "1234", ""}
+    };
+    std::vector<CardRecord> second = {
+        {"6789", "01/2025", "", "1234", ""},
+        {"0000", "01/2025", "", "1234", ""}
+    };
+    REQUIRE_THROWS_AS(MergeSortBasedMatch(first, second), std::invalid_argument);
+    REQUIRE_THROWS_AS(LinearSortBasedMatch(first, second), std::invalid_argument);
+}
+
+TEST_CASE("Counting sort accepts empty input")
+{
+    std::vector<CardRecord> cards;
+    REQUIRE_NOTHROW(CountingSort(cards));
+    REQUIRE(cards.empty());
 }
