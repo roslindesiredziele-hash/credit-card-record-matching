@@ -2,101 +2,104 @@
 
 [![C++ Build and Test](https://github.com/roslindesiredziele-hash/credit-card-record-matching/actions/workflows/ci.yml/badge.svg)](https://github.com/roslindesiredziele-hash/credit-card-record-matching/actions/workflows/ci.yml)
 
-A C++17 coursework project comparing two ways to match partial card-record dumps using expiry date and PIN as a composite matching key.
+A C++17 coursework project comparing Merge Sort and Counting Sort for matching two partial card-record dumps.
+
+## Matching strategy
+
+The assignment provides two complementary pieces of information:
+
+- The first dump contains the first 12 digits of each card number and is already ordered by increasing expiry date and PIN. Its expiry/PIN columns are not populated.
+- The second dump contains the final 4 digits together with expiry dates and PINs, but its records are shuffled.
+
+The matching strategy is based on row position after ordering only the second dump:
+
+1. Preserve the first dump exactly as supplied. Do not sort it or read expiry/PIN fields from it.
+2. Sort the second dump by expiry date, then PIN.
+3. Pair records at the same index in the two dumps.
+4. Reconstruct the 16-digit card number by concatenating the 12-digit prefix and 4-digit suffix.
+
+The CSV card-number fields use hyphens as visual separators and asterisks for the hidden part. Reconstruction removes the hyphens, validates the visible digit counts, and returns the complete number as 16 digits.
 
 ## Algorithms
 
-### Merge-sort matching
+### Merge Sort matching
 
-The reference implementation sorts both dumps by the composite key and then compares corresponding records.
+MergeSortBasedMatch sorts only the shuffled second dump with Merge Sort, then matches it by index with the unchanged first dump.
 
-- Time: O(n log n)
-- Auxiliary space: O(n)
+- Time: O(n log n) for sorting, plus O(n) for reconstruction; overall O(n log n).
+- Auxiliary space: O(n) for Merge Sort.
 
-### Counting-sort matching (linear-time assignment path)
+This implementation is retained as a comparison algorithm. It does not satisfy the assignment's linear-time sorting requirement.
 
-The assignment specifies that the first dump is already sorted by expiry date and PIN, while the second dump is shuffled.
+### Counting Sort matching (linear-time assignment path)
 
-The implementation follows that precondition:
+LinearSortBasedMatch applies Counting Sort only to the shuffled second dump, then performs the same index-based matching and reconstruction.
 
-1. Check that the first dump is sorted. This validation is O(n); it does not sort the first dump.
-2. Apply counting sort to the shuffled second dump using the composite key.
-3. Compare corresponding keys, reject duplicates or unmatched records, and reconstruct the full card number.
+The composite key is expiry date followed by PIN. The supported expiry range is 72 months (2024–2029), and a four-digit PIN has 10,000 possible values:
 
-Counting sort uses a fixed key range of 72 expiry months multiplied by 10,000 four-digit PIN values:
-
-- Time: O(n + K), where K = 720,000.
+- Key range: K = 72 × 10,000 = 720,000.
+- Time: O(n + K).
 - Auxiliary space: O(n + K).
 
-Because K is a fixed bounded domain for this assignment, the matching path is linear in the number of records for the stated input domain. It would not be correct to call it O(n) if the key range were allowed to grow with n.
+For this assignment, K is fixed, so the Counting Sort matching path is linear in n over the stated key domain.
 
-The first-dump sortedness check is important: silently sorting it would reintroduce an O(n log n) step and invalidate the assignment's linear-time comparison.
+Both implementations reject duplicate expiry/PIN keys in the sorted second dump because those keys do not uniquely determine a matching order.
 
 ## Build and test
 
 Requirements: CMake 3.10+ and a C++17 compiler.
 
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --parallel
+    ctest --test-dir build --output-on-failure
 
 CMake builds:
-- `CreditCardRecordMatching_TDD`: Catch2 unit tests.
-- `CreditCardRecordMatching_Benchmark`: benchmark application.
+- CreditCardRecordMatching_TDD: Catch2 unit tests.
+- CreditCardRecordMatching_Benchmark: benchmark application.
 
-Tests cover key construction, counting sort, merge sort, matching, shuffled second-dump input, the sorted-first-dump precondition, empty input, unequal sizes, missing matches and duplicate keys.
+Tests cover 12+4 digit reconstruction, formatted and unformatted card-number parts, key construction, both sorting algorithms, shuffled second-dump input, preservation of first-dump order, empty input, unequal sizes, invalid keys, and duplicate keys.
 
 ## Run the benchmark
 
 The benchmark expects two local input files:
 
-```text
-data/carddump1.csv
-data/carddump2.csv
-```
+    data/carddump1.csv
+    data/carddump2.csv
 
 Obtain the files through the University of Łódź Moodle course page for **Algorithms I, Assignment I, Task 1B**, then place them at those paths. They are intentionally excluded from this public repository; do not commit or redistribute them unless the instructor or university explicitly confirms that public redistribution is permitted.
 
 Run from the repository root:
 
-```bash
-./build/CreditCardRecordMatching_Benchmark
-```
+    ./build/CreditCardRecordMatching_Benchmark
 
-The program requires at least 20,000 records in each dump and writes timing results to `data/data.csv`. The output labels the second approach `CountingSortMatchMs` to reflect the algorithm actually measured. Both approaches use `std::chrono::steady_clock`; reported times are arithmetic means over the configured repetitions.
+The program requires at least 20,000 records in each dump and writes timing results to data/data.csv. The output labels the second approach CountingSortMatchMs to reflect the algorithm actually measured. Both approaches use std::chrono::steady_clock; reported times are arithmetic means over the configured repetitions.
 
 ## Dataset provenance and distribution
 
 The course assignment describes the two 20,000-record dumps and the matching task. The files were provided by the instructor through the University of Łódź Moodle platform. This records the source of the coursework input, but it does not establish a public redistribution licence.
 
-The CSVs contain masked card-number fields and card-security/PIN-like columns. Their synthetic status and permission for public redistribution have not been independently confirmed. For that reason, the raw CSVs are removed from the repository's current tracked files and ignored locally. The repository retains the algorithm and tests, which use small fabricated records in memory.
+The raw CSVs are excluded from the current public repository. The repository retains the algorithm and tests, which use small fabricated records in memory.
 
-**Input-schema discrepancy to resolve:** the copy of `carddump1.csv` previously committed in this repository contained 20,000 rows but only the card-number column was populated; the expiry-date, verification-code, PIN, and network columns were empty. That file cannot satisfy the sorted-by-expiry-and-PIN precondition checked by `LinearSortBasedMatch`. The assignment description supplied separately says the first dump is ordered by expiry date and PIN, which conflicts with the committed file's actual schema. The automated tests use small in-memory fixtures and do not establish that the current Moodle download matches this precondition. Do not claim end-to-end validation against the teacher-provided data until the exact downloaded files and their schema have been checked.
-
-**History caveat:** removing files from the current branch does not erase their contents from earlier Git commits, forks, or existing clones. This PR does not rewrite repository history. Do not describe the dataset exposure as fully remediated until the old blobs have been dealt with separately if the instructor/university or a security review requires that.
+**History caveat:** removing files from the current branch does not erase their contents from earlier Git commits, forks, or existing clones. This repository does not rewrite its history. Do not describe the dataset exposure as fully remediated until the old blobs have been dealt with separately if the instructor/university or a security review requires that.
 
 ## Project structure
 
-```text
-.
-├── .github/workflows/ci.yml
-├── data/                 # local course CSVs and generated benchmark output
-├── external/
-├── report/
-│   └── graph.py
-├── src/
-│   ├── CardRecord.h
-│   ├── MatchingAlgorithms.h
-│   ├── MatchingAlgorithms.cpp
-│   └── main.cpp
-├── tests/
-│   └── CreditCardRecordMatching_TDD.cpp
-├── CMakeLists.txt
-└── LICENSE
-```
+    .
+    ├── .github/workflows/ci.yml
+    ├── data/                 # local course CSVs and generated benchmark output
+    ├── external/
+    ├── report/
+    │   └── graph.py
+    ├── src/
+    │   ├── CardRecord.h
+    │   ├── MatchingAlgorithms.h
+    │   ├── MatchingAlgorithms.cpp
+    │   └── main.cpp
+    ├── tests/
+    │   └── CreditCardRecordMatching_TDD.cpp
+    ├── CMakeLists.txt
+    └── LICENSE
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See LICENSE.
