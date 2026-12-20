@@ -15,7 +15,7 @@ string RemoveHyphens(const string& value)
     string digits;
     digits.reserve(value.size());
     for (char ch : value)
-        if (ch != '-') digits.push_back(ch);
+        if (ch != '-' && ch != '*') digits.push_back(ch);
     return digits;
 }
 bool ContainsOnlyDigits(const string& value)
