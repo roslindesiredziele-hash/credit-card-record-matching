@@ -1,8 +1,4 @@
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-
-#include <Windows.h>
-
+#include <chrono>
 #include "MatchingAlgorithms.h"
 
 #include <iostream>
@@ -16,24 +12,20 @@ double MeasureMergeSort(
     const vector<CardRecord> &dump2,
     int repetitions)
     {
-    LARGE_INTEGER start, end, frequency;
-
-    QueryPerformanceFrequency(&frequency);
-
     double totalTime = 0.0;
 
     for (int i = 0; i < repetitions; i++)
         {
-        QueryPerformanceCounter(&start);
+        const auto start = std::chrono::steady_clock::now();
 
         MergeSortBasedMatch(
             dump1,
             dump2);
 
-        QueryPerformanceCounter(&end);
+        const auto end = std::chrono::steady_clock::now();
 
         totalTime +=
-            (end.QuadPart - start.QuadPart) * 1000.0 / frequency.QuadPart;
+            std::chrono::duration<double, std::milli>(end - start).count();
         }
 
     return totalTime / repetitions;
@@ -74,6 +66,12 @@ int main()
 
     vector<CardRecord> dump2 =
         LoadCSV("./data/carddump2.csv");
+
+    if (dump1.size() < 20000 || dump2.size() < 20000)
+        {
+        cerr << "Both input CSV files must contain at least 20,000 records.\\n";
+        return 1;
+        }
 
     ofstream outfile("./data/data.csv");
 
@@ -119,7 +117,8 @@ int main()
         1400,
         1600,
         1800,
-        2000
+        2000,
+        20000
         };
 
     for (int size : sizes)
@@ -134,9 +133,13 @@ int main()
             {
             repetitions = 200;
             }
-        else
+        else if (size <= 2000)
             {
             repetitions = 50;
+            }
+        else
+            {
+            repetitions = 10;
             }
 
         vector<CardRecord> d1(
