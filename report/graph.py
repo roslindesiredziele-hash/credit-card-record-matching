@@ -1,126 +1,81 @@
+from pathlib import Path
+
 import pandas as pd
 import matplotlib.pyplot as plt
 
-# Load benchmark data
-df = pd.read_csv("./data/data.csv")
+DATA_PATH = Path("data/data.csv")
+OUTPUT_DIR = Path("report")
+MERGE_COLUMN = "MergeSortMs"
+COUNTING_COLUMN = "CountingSortMatchMs"
 
-# Empirical crossover point
-CROSSOVER_X = 850
+df = pd.read_csv(DATA_PATH)
+required_columns = {"Size", MERGE_COLUMN, COUNTING_COLUMN}
+missing_columns = required_columns.difference(df.columns)
+if missing_columns:
+    raise ValueError(f"{DATA_PATH} is missing required columns: {', '.join(sorted(missing_columns))}")
+if df.empty:
+    raise ValueError(f"{DATA_PATH} contains no benchmark measurements.")
+
+df = df.sort_values("Size")
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+# Derive the crossover from the current run rather than using a stale constant.
+faster_counting = df.loc[df[COUNTING_COLUMN] < df[MERGE_COLUMN], "Size"]
+crossover_x = int(faster_counting.iloc[0]) if not faster_counting.empty else None
 
 graphs = [
-    ("report/small_inputs.png", 5, 100,
-     "Small Inputs (5-100)"),
-
-    ("report/transition_region.png", 500, 1200,
-     "Transition Region (500-1200)"),
-
-    ("report/large_inputs.png", 1000, 2000,
-     "Large Inputs (1000-2000)")
+    (OUTPUT_DIR / "small_inputs.png", 5, 100, "Small Inputs (5-100)"),
+    (OUTPUT_DIR / "transition_region.png", 500, 1200, "Transition Region (500-1200)"),
+    (OUTPUT_DIR / "large_inputs.png", 1000, 20000, "Large Inputs (1000-20000)"),
 ]
 
 for filename, low, high, title in graphs:
-
-    subset = df[
-        (df["Size"] >= low) &
-        (df["Size"] <= high)
-    ]
+    subset = df[(df["Size"] >= low) & (df["Size"] <= high)]
+    if subset.empty:
+        continue
 
     plt.figure(figsize=(10, 6))
+    plt.plot(subset["Size"], subset[MERGE_COLUMN], marker="o", linewidth=2,
+             markersize=6, label="Merge Sort O(n log n)")
+    plt.plot(subset["Size"], subset[COUNTING_COLUMN], marker="s", linewidth=2,
+             markersize=6, label="Counting Sort O(n + K)")
 
-    plt.plot(
-        subset["Size"],
-        subset["MergeSortMs"],
-        marker="o",
-        linewidth=2,
-        markersize=6,
-        label="Merge Sort O(n log n)"
-    )
-
-    plt.plot(
-        subset["Size"],
-        subset["LinearSortMs"],
-        marker="s",
-        linewidth=2,
-        markersize=6,
-        label="Counting Sort O(n)"
-    )
-
-    # Show crossover marker only if visible
-    if low <= CROSSOVER_X <= high:
-        plt.axvline(
-            x=CROSSOVER_X,
-            color="red",
-            linestyle="--",
-            linewidth=2,
-            label="Observed crossover (~800-900)"
-        )
+    if crossover_x is not None and low <= crossover_x <= high:
+        plt.axvline(x=crossover_x, color="red", linestyle="--", linewidth=2,
+                    label=f"Observed crossover ({crossover_x})")
 
     plt.title(title)
     plt.xlabel("Dataset Size (records)")
-    plt.ylabel("Average Execution Time (ms)")
+    plt.ylabel("Average Matching Time (ms)")
     plt.grid(True, linestyle="--", alpha=0.5)
     plt.legend()
-
     plt.tight_layout()
     plt.savefig(filename, dpi=300)
     plt.close()
 
-# ======================
-# Logarithmic comparison
-# ======================
-
 plt.figure(figsize=(10, 6))
+plt.plot(df["Size"], df[MERGE_COLUMN], marker="o", linewidth=2,
+         label="Merge Sort O(n log n)")
+plt.plot(df["Size"], df[COUNTING_COLUMN], marker="s", linewidth=2,
+         label="Counting Sort O(n + K)")
 
-plt.plot(
-    df["Size"],
-    df["MergeSortMs"],
-    marker="o",
-    linewidth=2,
-    label="Merge Sort O(n log n)"
-)
-
-plt.plot(
-    df["Size"],
-    df["LinearSortMs"],
-    marker="s",
-    linewidth=2,
-    label="Counting Sort O(n)"
-)
-
-plt.axvline(
-    x=CROSSOVER_X,
-    color="red",
-    linestyle="--",
-    linewidth=2,
-    label="Observed crossover (~850)"
-)
+if crossover_x is not None:
+    plt.axvline(x=crossover_x, color="red", linestyle="--", linewidth=2,
+                label=f"Observed crossover ({crossover_x})")
 
 plt.yscale("log")
-
-plt.title(
-    "Performance Comparison (Logarithmic Scale)"
-)
-
+plt.title("Matching Performance Comparison (Logarithmic Scale)")
 plt.xlabel("Dataset Size (records)")
-plt.ylabel("Execution Time (ms, log scale)")
-
-plt.grid(True, which="both",
-         linestyle="--",
-         alpha=0.5)
-
+plt.ylabel("Average Matching Time (ms, log scale)")
+plt.grid(True, which="both", linestyle="--", alpha=0.5)
 plt.legend()
-
 plt.tight_layout()
-
-plt.savefig(
-    "report/logarithmic_comparison.png",
-    dpi=300
-)
-
+plt.savefig(OUTPUT_DIR / "logarithmic_comparison.png", dpi=300)
 plt.close()
 
-print("Generated:")
-print("  report/small_inputs.png")
-print("  report/transition_region.png")
-print("  report/large_inputs.png")
-print("  report/logarithmic_comparison.png")
+if crossover_x is None:
+    print("Counting Sort did not outperform Merge Sort at any measured input size.")
+else:
+    print(f"First measured size where Counting Sort is faster: {crossover_x}")
+
+print("Benchmark graphs generated in report/.")
