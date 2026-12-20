@@ -7,6 +7,8 @@
 #include <vector>
 #include <string>
 #include <stdexcept>
+#include <fstream>
+#include <cstdio>
 
 namespace
 {
@@ -174,4 +176,31 @@ TEST_CASE("CountingSort accepts empty input")
     std::vector<CardRecord> cards;
     REQUIRE_NOTHROW(CountingSort(cards));
     REQUIRE(cards.empty());
+}
+
+TEST_CASE("LoadCSV reads masked card rows from a CRLF CSV file")
+{
+    const std::string filename = "card_dump_loader_test.csv";
+    {
+        std::ofstream file(filename, std::ios::binary);
+        file << "Credit Card Number,Expiry Date,Verification Code,PIN,Issueing Network\\r\\n";
+        file << "1234-5678-9012-****,,,,\\r\\n";
+        file << "****-****-****-6789,01/2025,123,0007,Visa\\r\\n";
+    }
+
+    const auto cards = LoadCSV(filename);
+    std::remove(filename.c_str());
+
+    REQUIRE(cards.size() == 2);
+    REQUIRE(cards[0].cardNumber == "1234-5678-9012-****");
+    REQUIRE(cards[0].expiryDate.empty());
+    REQUIRE(cards[0].pin.empty());
+    REQUIRE(cards[1].cardNumber == "****-****-****-6789");
+    REQUIRE(cards[1].pin == "0007");
+    REQUIRE(cards[1].issuingNetwork == "Visa");
+}
+
+TEST_CASE("LoadCSV reports a missing input file")
+{
+    REQUIRE_THROWS_AS(LoadCSV("missing_card_dump_for_test.csv"), std::runtime_error);
 }
