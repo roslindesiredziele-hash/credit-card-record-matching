@@ -2,12 +2,22 @@
 
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
+#include <algorithm>
+#include <cctype>
 
 using namespace std;
 
 string ReconstructCardNumber(const string& firstPart, const string& secondPart)
 {
-    return firstPart.substr(0, 15) + secondPart.substr(0, 4);
+    if (firstPart.size() != 15 || secondPart.size() != 4)
+        throw invalid_argument("Card number parts must contain exactly 15 and 4 digits");
+
+    if (!all_of(firstPart.begin(), firstPart.end(), ::isdigit) ||
+        !all_of(secondPart.begin(), secondPart.end(), ::isdigit))
+        throw invalid_argument("Card number parts must contain digits only");
+
+    return firstPart + secondPart;
 }
 
 vector<CardRecord> LoadCSV(const string& filename)
@@ -44,25 +54,9 @@ vector<CardRecord> LoadCSV(const string& filename)
     return cards;
 }
 
-bool CompareCards(const CardRecord& a,  const CardRecord& b)
+bool CompareCards(const CardRecord& a, const CardRecord& b)
 {
-    int monthA = stoi(a.expiryDate.substr(0, 2));
-    int yearA  = stoi(a.expiryDate.substr(3, 4));
-
-    int monthB = stoi(b.expiryDate.substr(0, 2));
-    int yearB  = stoi(b.expiryDate.substr(3, 4));
-
-    if (yearA != yearB)
-    {
-        return yearA < yearB;
-    }
-
-    if (monthA != monthB)
-    {
-        return monthA < monthB;
-    }
-
-    return stoi(a.pin) < stoi(b.pin);
+    return CompositeKey(a) < CompositeKey(b);
 }
 
 bool IsSortedByExpiryAndPin(const vector<CardRecord>& cards)
@@ -144,21 +138,41 @@ vector<CardRecord> MergeSortBasedMatch(const vector<CardRecord>& part1, vector<C
         MergeSort(part2, 0, static_cast<int>(part2.size()) - 1);
     }
 
-    vector<CardRecord> result;
-    result.reserve(part1.size());
+    if (part1.size() != part2.size())
+        throw invalid_argument("Both card dumps must contain the same number of records");
 
-    for (size_t i = 0; i < part1.size(); i++)
+    vector<CardRecord> first = part1;
+    vector<CardRecord> second = part2;
+    if (!first.empty())
     {
-        result.push_back(
-        {
-            ReconstructCardNumber(
-                part1[i].cardNumber,
-                part2[i].cardNumber),
+        MergeSort(first, 0, static_cast<int>(first.size()) - 1);
+        MergeSort(second, 0, static_cast<int>(second.size()) - 1);
+    }
 
-            part2[i].expiryDate,
-            part2[i].verificationCode,
-            part2[i].pin,
-            part2[i].issuingNetwork
+    vector<CardRecord> result;
+    result.reserve(first.size());
+
+    for (size_t i = 0; i < first.size(); ++i)
+    {
+        if (i > 0 &&
+            !CompareCards(first[i - 1], first[i]) &&
+            !CompareCards(first[i], first[i - 1]))
+            throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
+
+        if (i > 0 &&
+            !CompareCards(second[i - 1], second[i]) &&
+            !CompareCards(second[i], second[i - 1]))
+            throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
+
+        if (CompareCards(first[i], second[i]) || CompareCards(second[i], first[i]))
+            throw invalid_argument("The two dumps contain unmatched expiry/PIN keys");
+
+        result.push_back({
+            ReconstructCardNumber(first[i].cardNumber, second[i].cardNumber),
+            second[i].expiryDate,
+            second[i].verificationCode,
+            second[i].pin,
+            second[i].issuingNetwork
         });
     }
 
@@ -167,25 +181,35 @@ vector<CardRecord> MergeSortBasedMatch(const vector<CardRecord>& part1, vector<C
 
 int ExpiryKey(const CardRecord& card)
 {
-    int month =
-        stoi(card.expiryDate.substr(0, 2));
+    if (card.expiryDate.size() != 7 || card.expiryDate[2] != '/')
+        throw invalid_argument("Expiry date must use MM/YYYY format");
 
-    int year =
-        stoi(card.expiryDate.substr(3, 4));
+    if (!all_of(card.expiryDate.begin(), card.expiryDate.begin() + 2, ::isdigit) ||
+        !all_of(card.expiryDate.begin() + 3, card.expiryDate.end(), ::isdigit))
+        throw invalid_argument("Expiry date must contain digits in MM/YYYY format");
 
-    return (year - 2024) * 12
-           + (month - 1);
+    const int month = stoi(card.expiryDate.substr(0, 2));
+    const int year = stoi(card.expiryDate.substr(3, 4));
+
+    if (month < 1 || month > 12 || year < 2024 || year > 2029)
+        throw out_of_range("Expiry date is outside the supported key range (2024-2029)");
+
+    return (year - 2024) * 12 + (month - 1);
 }
 
 int CompositeKey(const CardRecord& card)
 {
-    return ExpiryKey(card) * 10000
-           + stoi(card.pin);
+    if (card.pin.size() != 4 ||
+        !all_of(card.pin.begin(), card.pin.end(), ::isdigit))
+        throw invalid_argument("PIN must contain exactly four digits");
+
+    return ExpiryKey(card) * 10000 + stoi(card.pin);
 }
 
 void CountingSort(vector<CardRecord>& cards)
 {
-    const int RANGE = 720000;
+    // 6 supported years * 12 months * 10,000 four-digit PIN values.
+    constexpr int RANGE = 6 * 12 * 10000;
 
     vector<int> count(RANGE, 0);
 
@@ -213,17 +237,29 @@ void CountingSort(vector<CardRecord>& cards)
 
 vector<CardRecord> LinearSortBasedMatch(const vector<CardRecord>& part1, vector<CardRecord> part2)
 {
+    if (part1.size() != part2.size())
+        throw invalid_argument("Both card dumps must contain the same number of records");
+
     CountingSort(part2);
+    vector<CardRecord> first = part1;
+    if (!first.empty())
+        MergeSort(first, 0, static_cast<int>(first.size()) - 1);
 
     vector<CardRecord> result;
+    result.reserve(first.size());
 
-    result.reserve(part1.size());
-
-    for (size_t i = 0; i < part1.size(); i++)
+    for (size_t i = 0; i < first.size(); ++i)
     {
-        result.push_back(
-        {
-            ReconstructCardNumber(part1[i].cardNumber, part2[i].cardNumber),
+        if (i > 0 && CompositeKey(first[i - 1]) == CompositeKey(first[i]))
+            throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
+        if (i > 0 && CompositeKey(part2[i - 1]) == CompositeKey(part2[i]))
+            throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
+
+        if (CompositeKey(first[i]) != CompositeKey(part2[i]))
+            throw invalid_argument("The two dumps contain unmatched expiry/PIN keys");
+
+        result.push_back({
+            ReconstructCardNumber(first[i].cardNumber, part2[i].cardNumber),
             part2[i].expiryDate,
             part2[i].verificationCode,
             part2[i].pin,
