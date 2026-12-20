@@ -430,7 +430,7 @@ py -3.13 -m pip install pandas matplotlib
 Generate graphs:
 
 ```bash
-py -3.13 graph.py
+py -3.13 report/graph.py
 ```
 
 Generated files:
@@ -486,7 +486,7 @@ credit-card-record-matching
 
 ## Conclusion
 
-Although Counting Sort has a linear asymptotic complexity, its implementation introduces a substantial constant overhead because20,000 entries must be initialized for every execution.
+Although Counting Sort has a linear asymptotic complexity, its implementation introduces a substantial constant overhead because the counting array has a fixed key range of 720,000 entries and must be initialized for every execution, regardless of the number of records being sorted.
 
 This cost dominates performance for small datasets, making Merge Sort the faster solution despite its higher theoretical complexity.
 
