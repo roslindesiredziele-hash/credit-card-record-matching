@@ -4,6 +4,8 @@
 #include <iostream>
 #include <fstream>
 #include <vector>
+#include <filesystem>
+#include <stdexcept>
 
 using namespace std;
 
@@ -55,17 +57,60 @@ double MeasureLinearSort(
     return totalTime / repetitions;
 }
 
+bool SameMatches(const vector<CardRecord>& left, const vector<CardRecord>& right)
+{
+    if (left.size() != right.size())
+        return false;
+
+    for (size_t i = 0; i < left.size(); ++i)
+    {
+        if (left[i].cardNumber != right[i].cardNumber ||
+            left[i].expiryDate != right[i].expiryDate ||
+            left[i].verificationCode != right[i].verificationCode ||
+            left[i].pin != right[i].pin ||
+            left[i].issuingNetwork != right[i].issuingNetwork)
+            return false;
+    }
+
+    return true;
+}
+
 int main()
     {
-    vector<CardRecord> dump1 =
-        LoadCSV("./data/carddump1.csv");
+    vector<CardRecord> dump1;
+    vector<CardRecord> dump2;
 
-    vector<CardRecord> dump2 =
-        LoadCSV("./data/carddump2.csv");
-
-    if (dump1.size() < 20000 || dump2.size() < 20000)
+    try
         {
-        cerr << "Both input CSV files must contain at least 20,000 records.\\n";
+        // The input and output files live in data/. Create the directory
+        // before loading so the documented setup works from a fresh clone.
+        std::filesystem::create_directories("./data");
+
+        dump1 = LoadCSV("./data/carddump1.csv");
+        dump2 = LoadCSV("./data/carddump2.csv");
+
+        if (dump1.size() < 20000 || dump2.size() < 20000)
+            {
+            throw runtime_error("Both input CSV files must contain at least 20,000 data records.");
+            }
+
+        // Verify the real-data matching path once, outside the timed benchmark.
+        // The first dump's order is the assignment precondition; only the second
+        // dump is sorted by either implementation.
+        const auto mergeCheck = MergeSortBasedMatch(dump1, dump2);
+        const auto countingCheck = LinearSortBasedMatch(dump1, dump2);
+
+        if (!SameMatches(mergeCheck, countingCheck))
+            {
+            throw runtime_error("Merge Sort and Counting Sort produced different reconstructed records.");
+            }
+
+        cout << "Verified matching on " << mergeCheck.size()
+             << " records: both algorithms produced identical results.\\n";
+        }
+    catch (const std::exception& error)
+        {
+        cerr << "Input or matching verification failed: " << error.what() << "\\n";
         return 1;
         }
 
