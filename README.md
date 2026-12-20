@@ -66,13 +66,14 @@ The benchmark expects two local input files:
     data/carddump1.csv
     data/carddump2.csv
 
-Obtain the files through the University of Łódź Moodle course page for **Algorithms I, Assignment I, Task 1B**, then place them at those paths. They are intentionally excluded from this public repository; do not commit or redistribute them unless the instructor or university explicitly confirms that public redistribution is permitted.
+Obtain the files through the University of Łódź Moodle course page for **Algorithms I, Assignment I, Task 1B**. Create the directory and place the files at those paths: They are intentionally excluded from this public repository; do not commit or redistribute them unless the instructor or university explicitly confirms that public redistribution is permitted.
 
 Run from the repository root:
 
     ./build/CreditCardRecordMatching_Benchmark
+    python report/graph.py
 
-The program requires at least 20,000 records in each dump and writes timing results to data/data.csv. The output labels the second approach CountingSortMatchMs to reflect the algorithm actually measured. Both approaches use std::chrono::steady_clock; reported times are arithmetic means over the configured repetitions.
+The program requires at least 20,000 records in each dump. Before timing, it runs both matching algorithms on the loaded data and verifies that they produce identical reconstructed records. It then writes timing results to data/data.csv. The output labels the second approach CountingSortMatchMs to reflect the algorithm actually measured. Both approaches use std::chrono::steady_clock; reported times are arithmetic means over the configured repetitions. The graph generator reads these exact column names and calculates the first measured input size at which Counting Sort is faster instead of relying on a hard-coded crossover value.
 
 ## Dataset provenance and distribution
 
