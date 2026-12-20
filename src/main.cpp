@@ -35,29 +35,25 @@ double MeasureLinearSort(
     const vector<CardRecord> &dump1,
     const vector<CardRecord> &dump2,
     int repetitions)
-    {
-    LARGE_INTEGER start, end, frequency;
-
-    QueryPerformanceFrequency(&frequency);
-
+{
     double totalTime = 0.0;
 
     for (int i = 0; i < repetitions; i++)
-        {
-        QueryPerformanceCounter(&start);
+    {
+        const auto start = std::chrono::steady_clock::now();
 
         LinearSortBasedMatch(
             dump1,
             dump2);
 
-        QueryPerformanceCounter(&end);
+        const auto end = std::chrono::steady_clock::now();
 
         totalTime +=
-            (end.QuadPart - start.QuadPart) * 1000.0 / frequency.QuadPart;
-        }
+            std::chrono::duration<double, std::milli>(end - start).count();
+    }
 
     return totalTime / repetitions;
-    }
+}
 
 int main()
     {
