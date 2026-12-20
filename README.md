@@ -18,7 +18,7 @@ The matching strategy is based on row position after ordering only the second du
 3. Pair records at the same index in the two dumps.
 4. Reconstruct the 16-digit card number by concatenating the 12-digit prefix and 4-digit suffix.
 
-The CSV card-number fields use hyphens as visual separators and asterisks for the hidden part. Reconstruction removes the hyphens, validates the visible digit counts, and returns the complete number as 16 digits.
+The CSV card-number fields use hyphens as visual separators and asterisks for the hidden part. Reconstruction removes the hyphens and masking asterisks, validates the visible digit counts, and returns the complete number as 16 digits.
 
 ## Algorithms
 
