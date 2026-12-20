@@ -63,9 +63,13 @@ GitHub Actions:
 
 The benchmark executable is compiled in CI so platform-specific errors cannot remain hidden behind a tests-only build.
 
-## Data handling
+## Dataset source and handling
 
-The benchmark input files contain card-like record fields. The repository does not currently document the dataset's provenance or redistribution permission. Confirm that the data is authorized for public distribution and contains no real payment-card or personal data before keeping it in a public repository.
+The input files `carddump1.csv` and `carddump2.csv` were provided by the instructor through the University of Łódź Moodle platform for the **Algorithms I** course, Assignment I, Task 1B (credit-card record matching). The assignment describes two dumps of 20,000 credit-card records and asks students to implement and compare matching algorithms.
+
+The files are course-provided teaching data. This attribution documents where the project obtained them; it does **not** establish that the instructor, university, or Moodle grants permission to redistribute the files publicly. Before distributing the CSV files outside the course, confirm the applicable course/university policy or obtain permission from the instructor. Do not describe the data as synthetic or anonymized unless that has been independently confirmed.
+
+Source: University of Łódź Moodle, Algorithms I, Assignment I, Task 1B (course attachment links supplied with the assignment).
 
 ## Project structure
 
