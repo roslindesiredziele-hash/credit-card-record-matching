@@ -48,16 +48,26 @@ vector<CardRecord> LoadCSV(const string& filename)
 
     if (!file)
     {
-        return cards;
+        throw runtime_error("Unable to open input CSV: " + filename);
     }
 
     string line;
 
-    // Skip header
-    getline(file, line);
+    // Skip the CSV header and reject an empty file.
+    if (!getline(file, line))
+    {
+        throw runtime_error("Input CSV is empty: " + filename);
+    }
 
     while (getline(file, line))
     {
+        // std::getline removes '\n' but leaves '\r' in Windows CRLF files.
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+
+        if (line.empty())
+            continue;
+
         stringstream ss(line);
 
         CardRecord card;
@@ -67,6 +77,12 @@ vector<CardRecord> LoadCSV(const string& filename)
         getline(ss, card.verificationCode, ',');
         getline(ss, card.pin, ',');
         getline(ss, card.issuingNetwork, ',');
+
+        if (!card.issuingNetwork.empty() && card.issuingNetwork.back() == '\r')
+            card.issuingNetwork.pop_back();
+
+        if (card.cardNumber.empty())
+            throw invalid_argument("CSV row has an empty card-number field: " + filename);
 
         cards.push_back(card);
     }
