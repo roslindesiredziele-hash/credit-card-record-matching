@@ -183,9 +183,9 @@ TEST_CASE("LoadCSV reads masked card rows from a CRLF CSV file")
     const std::string filename = "card_dump_loader_test.csv";
     {
         std::ofstream file(filename, std::ios::binary);
-        file << "Credit Card Number,Expiry Date,Verification Code,PIN,Issueing Network\\r\\n";
-        file << "1234-5678-9012-****,,,,\\r\\n";
-        file << "****-****-****-6789,01/2025,123,0007,Visa\\r\\n";
+        file << "Credit Card Number,Expiry Date,Verification Code,PIN,Issueing Network\r\n";
+        file << "1234-5678-9012-****,,,,\r\n";
+        file << "****-****-****-6789,01/2025,123,0007,Visa\r\n";
     }
 
     const auto cards = LoadCSV(filename);
