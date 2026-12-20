@@ -106,11 +106,11 @@ int main()
             }
 
         cout << "Verified matching on " << mergeCheck.size()
-             << " records: both algorithms produced identical results.\\n";
+             << " records: both algorithms produced identical results.\n";
         }
     catch (const std::exception& error)
         {
-        cerr << "Input or matching verification failed: " << error.what() << "\\n";
+        cerr << "Input or matching verification failed: " << error.what() << "\n";
         return 1;
         }
 
