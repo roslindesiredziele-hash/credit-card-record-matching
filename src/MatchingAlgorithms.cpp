@@ -170,6 +170,16 @@ vector<CardRecord> MergeSortBasedMatch(const vector<CardRecord>& part1, vector<C
 
     for (size_t i = 0; i < first.size(); ++i)
     {
+        if (i > 0 &&
+            !CompareCards(first[i - 1], first[i]) &&
+            !CompareCards(first[i], first[i - 1]))
+            throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
+
+        if (i > 0 &&
+            !CompareCards(second[i - 1], second[i]) &&
+            !CompareCards(second[i], second[i - 1]))
+            throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
+
         if (CompareCards(first[i], second[i]) || CompareCards(second[i], first[i]))
             throw invalid_argument("The two dumps contain unmatched expiry/PIN keys");
 
@@ -256,6 +266,11 @@ vector<CardRecord> LinearSortBasedMatch(const vector<CardRecord>& part1, vector<
 
     for (size_t i = 0; i < first.size(); ++i)
     {
+        if (i > 0 && CompositeKey(first[i - 1]) == CompositeKey(first[i]))
+            throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
+        if (i > 0 && CompositeKey(part2[i - 1]) == CompositeKey(part2[i]))
+            throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
+
         if (CompositeKey(first[i]) != CompositeKey(part2[i]))
             throw invalid_argument("The two dumps contain unmatched expiry/PIN keys");
 
