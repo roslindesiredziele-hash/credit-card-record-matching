@@ -240,26 +240,30 @@ vector<CardRecord> LinearSortBasedMatch(const vector<CardRecord>& part1, vector<
     if (part1.size() != part2.size())
         throw invalid_argument("Both card dumps must contain the same number of records");
 
+    // Assignment precondition: the first dump is already ordered by expiry date
+    // and PIN. Validate that precondition instead of sorting it here.
+    if (!IsSortedByExpiryAndPin(part1))
+        throw invalid_argument("The first dump must already be sorted by expiry date and PIN");
+
+    // Counting sort orders the shuffled second dump in O(n + K), where K is
+    // the fixed composite-key range (72 months * 10,000 PIN values).
     CountingSort(part2);
-    vector<CardRecord> first = part1;
-    if (!first.empty())
-        MergeSort(first, 0, static_cast<int>(first.size()) - 1);
 
     vector<CardRecord> result;
-    result.reserve(first.size());
+    result.reserve(part1.size());
 
-    for (size_t i = 0; i < first.size(); ++i)
+    for (size_t i = 0; i < part1.size(); ++i)
     {
-        if (i > 0 && CompositeKey(first[i - 1]) == CompositeKey(first[i]))
+        if (i > 0 && CompositeKey(part1[i - 1]) == CompositeKey(part1[i]))
             throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
         if (i > 0 && CompositeKey(part2[i - 1]) == CompositeKey(part2[i]))
             throw invalid_argument("Duplicate expiry/PIN keys make record matching ambiguous");
 
-        if (CompositeKey(first[i]) != CompositeKey(part2[i]))
+        if (CompositeKey(part1[i]) != CompositeKey(part2[i]))
             throw invalid_argument("The two dumps contain unmatched expiry/PIN keys");
 
         result.push_back({
-            ReconstructCardNumber(first[i].cardNumber, part2[i].cardNumber),
+            ReconstructCardNumber(part1[i].cardNumber, part2[i].cardNumber),
             part2[i].expiryDate,
             part2[i].verificationCode,
             part2[i].pin,

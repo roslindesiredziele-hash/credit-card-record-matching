@@ -2,12 +2,35 @@
 
 [![C++ Build and Test](https://github.com/roslindesiredziele-hash/credit-card-record-matching/actions/workflows/ci.yml/badge.svg)](https://github.com/roslindesiredziele-hash/credit-card-record-matching/actions/workflows/ci.yml)
 
-A C++17 coursework project comparing two approaches to matching partial card-record dumps:
+A C++17 coursework project comparing two ways to match partial card-record dumps using expiry date and PIN as a composite matching key.
 
-- Merge Sort-based matching: (O(n \log n))
-- Counting Sort-based matching: (O(n + k)), where the composite key range is bounded by the documented expiry-date and PIN domain.
+## Algorithms
 
-The project focuses on algorithm correctness, key construction, matching behavior, and measured performance.
+### Merge-sort matching
+
+The reference implementation sorts both dumps by the composite key and then compares corresponding records.
+
+- Time: O(n log n)
+- Auxiliary space: O(n)
+
+### Counting-sort matching (linear-time assignment path)
+
+The assignment specifies that the first dump is already sorted by expiry date and PIN, while the second dump is shuffled.
+
+The implementation follows that precondition:
+
+1. Check that the first dump is sorted. This validation is O(n); it does not sort the first dump.
+2. Apply counting sort to the shuffled second dump using the composite key.
+3. Compare corresponding keys, reject duplicates or unmatched records, and reconstruct the full card number.
+
+Counting sort uses a fixed key range of 72 expiry months multiplied by 10,000 four-digit PIN values:
+
+- Time: O(n + K), where K = 720,000.
+- Auxiliary space: O(n + K).
+
+Because K is a fixed bounded domain for this assignment, the matching path is linear in the number of records for the stated input domain. It would not be correct to call it O(n) if the key range were allowed to grow with n.
+
+The first-dump sortedness check is important: silently sorting it would reintroduce an O(n log n) step and invalidate the assignment's linear-time comparison.
 
 ## Build and test
 
@@ -19,14 +42,22 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-CMake builds two independent executables:
-
+CMake builds:
 - `CreditCardRecordMatching_TDD`: Catch2 unit tests.
 - `CreditCardRecordMatching_Benchmark`: benchmark application.
 
-The benchmark target is compiled by CI, but the full benchmark is not executed automatically because it depends on the checked-in input datasets and may take longer than a normal correctness job.
+Tests cover key construction, counting sort, merge sort, matching, shuffled second-dump input, the sorted-first-dump precondition, empty input, unequal sizes, missing matches and duplicate keys.
 
 ## Run the benchmark
+
+The benchmark expects two local input files:
+
+```text
+data/carddump1.csv
+data/carddump2.csv
+```
+
+Obtain the files through the University of Łódź Moodle course page for **Algorithms I, Assignment I, Task 1B**, then place them at those paths. They are intentionally excluded from this public repository; do not commit or redistribute them unless the instructor or university explicitly confirms that public redistribution is permitted.
 
 Run from the repository root:
 
@@ -34,52 +65,24 @@ Run from the repository root:
 ./build/CreditCardRecordMatching_Benchmark
 ```
 
-On Windows, run the generated executable under the selected CMake configuration directory.
+The program requires at least 20,000 records in each dump and writes timing results to `data/data.csv`. The output labels the second approach `CountingSortMatchMs` to reflect the algorithm actually measured. Both approaches use `std::chrono::steady_clock`; reported times are arithmetic means over the configured repetitions.
 
-The benchmark reads `data/carddump1.csv` and `data/carddump2.csv`, then writes timing results to `data/data.csv`. It currently evaluates input sizes from 5 through 2,000 records and a 20,000-record case. Both dumps must contain at least 20,000 records.
+## Dataset provenance and distribution
 
-Both algorithms use `std::chrono::steady_clock` for portable timing. The reported values are arithmetic means across the repetition count selected for each input size.
+The course assignment describes the two 20,000-record dumps and the matching task. The files were provided by the instructor through the University of Łódź Moodle platform. This records the source of the coursework input, but it does not establish a public redistribution licence.
 
-## Algorithms
+The CSVs contain masked card-number fields and card-security/PIN-like columns. Their synthetic status and permission for public redistribution have not been independently confirmed. For that reason, the raw CSVs are removed from the repository's current tracked files and ignored locally. The repository retains the algorithm and tests, which use small fabricated records in memory.
 
-### Merge Sort-based matching
+**Input-schema discrepancy to resolve:** the copy of `carddump1.csv` previously committed in this repository contained 20,000 rows but only the card-number column was populated; the expiry-date, verification-code, PIN, and network columns were empty. That file cannot satisfy the sorted-by-expiry-and-PIN precondition checked by `LinearSortBasedMatch`. The assignment description supplied separately says the first dump is ordered by expiry date and PIN, which conflicts with the committed file's actual schema. The automated tests use small in-memory fixtures and do not establish that the current Moodle download matches this precondition. Do not claim end-to-end validation against the teacher-provided data until the exact downloaded files and their schema have been checked.
 
-Sorts the records by their matching key and combines corresponding records. Its expected time complexity is (O(n \log n)).
-
-### Counting Sort-based matching
-
-Builds a composite integer key from the expiry-date and PIN fields, then uses a counting array to order records. Its time complexity is (O(n + k)), where (k) is the key-space size. The current implementation documents a key range of 720,000.
-
-## Tests
-
-Catch2 tests cover matching behavior, empty inputs, missing matches, duplicate/ambiguous keys, unequal input sizes, and key-related helper functions. The test executable is registered with CTest.
-
-## Continuous integration
-
-GitHub Actions:
-1. Configures a Release build with CMake.
-2. Builds both the benchmark application and test executable.
-3. Runs the Catch2 suite through CTest.
-
-The benchmark executable is compiled in CI so platform-specific errors cannot remain hidden behind a tests-only build.
-
-## Dataset source and handling
-
-The input files `carddump1.csv` and `carddump2.csv` were provided by the instructor through the University of Łódź Moodle platform for the **Algorithms I** course, Assignment I, Task 1B (credit-card record matching). The assignment describes two dumps of 20,000 credit-card records and asks students to implement and compare matching algorithms.
-
-The files are course-provided teaching data. This attribution documents where the project obtained them; it does **not** establish that the instructor, university, or Moodle grants permission to redistribute the files publicly. Before distributing the CSV files outside the course, confirm the applicable course/university policy or obtain permission from the instructor. Do not describe the data as synthetic or anonymized unless that has been independently confirmed.
-
-Source: University of Łódź Moodle, Algorithms I, Assignment I, Task 1B (course attachment links supplied with the assignment).
+**History caveat:** removing files from the current branch does not erase their contents from earlier Git commits, forks, or existing clones. This PR does not rewrite repository history. Do not describe the dataset exposure as fully remediated until the old blobs have been dealt with separately if the instructor/university or a security review requires that.
 
 ## Project structure
 
 ```text
 .
 ├── .github/workflows/ci.yml
-├── data/
-│   ├── carddump1.csv
-│   ├── carddump2.csv
-│   └── data.csv
+├── data/                 # local course CSVs and generated benchmark output
 ├── external/
 ├── report/
 │   └── graph.py
