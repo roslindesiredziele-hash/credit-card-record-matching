@@ -25,3 +25,5 @@ __pycache__/
 *.obj
 
 build/
+# Instructor-provided card data must remain local unless redistribution is authorized
+data/carddump*.csv
