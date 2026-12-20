@@ -54,25 +54,9 @@ vector<CardRecord> LoadCSV(const string& filename)
     return cards;
 }
 
-bool CompareCards(const CardRecord& a,  const CardRecord& b)
+bool CompareCards(const CardRecord& a, const CardRecord& b)
 {
-    int monthA = stoi(a.expiryDate.substr(0, 2));
-    int yearA  = stoi(a.expiryDate.substr(3, 4));
-
-    int monthB = stoi(b.expiryDate.substr(0, 2));
-    int yearB  = stoi(b.expiryDate.substr(3, 4));
-
-    if (yearA != yearB)
-    {
-        return yearA < yearB;
-    }
-
-    if (monthA != monthB)
-    {
-        return monthA < monthB;
-    }
-
-    return stoi(a.pin) < stoi(b.pin);
+    return CompositeKey(a) < CompositeKey(b);
 }
 
 bool IsSortedByExpiryAndPin(const vector<CardRecord>& cards)
