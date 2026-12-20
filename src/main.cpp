@@ -80,7 +80,7 @@ int main()
     outfile
             << "Size,"
             << "MergeSortMs,"
-            << "LinearSortMs"
+            << "CountingSortMatchMs"
             << endl;
 
     vector<int> sizes =
@@ -152,7 +152,7 @@ int main()
                 d2,
                 repetitions);
 
-        double linearTime =
+        double countingTime =
             MeasureLinearSort(
                 d1,
                 d2,
@@ -164,8 +164,8 @@ int main()
                 << " | MergeSort: "
                 << mergeTime
                 << " ms"
-                << " | Linear: "
-                << linearTime
+                << " | Counting-sort match: "
+                << countingTime
                 << " ms"
                 << endl;
 
@@ -174,7 +174,7 @@ int main()
                 << ","
                 << mergeTime
                 << ","
-                << linearTime
+                << countingTime
                 << endl;
         }
 
