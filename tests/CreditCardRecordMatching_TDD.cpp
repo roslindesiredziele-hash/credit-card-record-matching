@@ -147,17 +147,41 @@ TEST_CASE("LinearSortBasedMatch reconstructs all records")
     part1[1].expiryDate = "02/2025";
     part1[1].pin = "2222";
 
-    part2[0].cardNumber = "6789";
-    part2[0].expiryDate = "01/2025";
-    part2[0].pin = "1111";
+    // Deliberately shuffled: the linear path must order only the second dump.
+    part2[0].cardNumber = "9999";
+    part2[0].expiryDate = "02/2025";
+    part2[0].pin = "2222";
 
-    part2[1].cardNumber = "9999";
-    part2[1].expiryDate = "02/2025";
-    part2[1].pin = "2222";
+    part2[1].cardNumber = "6789";
+    part2[1].expiryDate = "01/2025";
+    part2[1].pin = "1111";
 
     auto result = LinearSortBasedMatch(part1, part2);
 
     REQUIRE(result.size() == 2);
+    REQUIRE(result[0].cardNumber == "1234567890123456789");
+    REQUIRE(result[1].cardNumber == "5555555555555559999");
+}
+
+TEST_CASE("LinearSortBasedMatch rejects an unsorted first dump")
+{
+    std::vector<CardRecord> part1(2);
+    std::vector<CardRecord> part2(2);
+
+    part1[0].expiryDate = "02/2025";
+    part1[0].pin = "2222";
+    part1[1].expiryDate = "01/2025";
+    part1[1].pin = "1111";
+
+    part2[0].expiryDate = "01/2025";
+    part2[0].pin = "1111";
+    part2[1].expiryDate = "02/2025";
+    part2[1].pin = "2222";
+
+    REQUIRE_THROWS_AS(
+        LinearSortBasedMatch(part1, part2),
+        std::invalid_argument
+    );
 }
 
 TEST_CASE("Composite key ordering is preserved", "[counting-sort]")
