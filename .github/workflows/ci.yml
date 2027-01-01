@@ -1,19 +1,30 @@
 name: C++ Build and Test
-
 on:
   push:
     branches: [master, main, "portfolio/**", "fix/**"]
   pull_request:
     branches: [master, main]
-
 jobs:
-  build:
+  build-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build tests and benchmark
+        run: cmake --build build --config Release --parallel
+      - name: Run tests
+        run: ctest --test-dir build -C Release --output-on-failure
+  sanitizers:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Configure optimized build
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-      - name: Build benchmark and tests
-        run: cmake --build build --parallel
-      - name: Run tests
-        run: ctest --test-dir build --output-on-failure
+      - name: Configure ASan and UBSan
+        run: cmake -S . -B build-sanitized -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build
+        run: cmake --build build-sanitized --target CreditCardRecordMatching_TDD --parallel
+      - name: Test
+        run: ctest --test-dir build-sanitized --output-on-failure
