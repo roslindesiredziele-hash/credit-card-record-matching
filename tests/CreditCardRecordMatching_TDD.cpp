@@ -204,3 +204,44 @@ TEST_CASE("LoadCSV reports a missing input file")
 {
     REQUIRE_THROWS_AS(LoadCSV("missing_card_dump_for_test.csv"), std::runtime_error);
 }
+
+#include "../src/SyntheticData.h"
+#include <sstream>
+
+TEST_CASE("RFC4180 parser supports quoted commas, escaped quotes and embedded newlines")
+{
+    const std::string filename="quoted_csv_test.csv";
+    { std::ofstream file(filename,std::ios::binary);
+      file << "a,b,c,d,e\r\n\"prefix,part\",\"01/2025\",\"12\"\"3\",\"0007\",\"Network\r\nName\"\r\n"; }
+    const auto rows=LoadCSV(filename); std::remove(filename.c_str());
+    REQUIRE(rows.size()==1);
+    REQUIRE(rows[0].cardNumber=="prefix,part");
+    REQUIRE(rows[0].verificationCode=="12\"3");
+    REQUIRE(rows[0].issuingNetwork=="Network\r\nName");
+}
+
+TEST_CASE("RFC4180 parser rejects malformed quotes and wrong field counts")
+{
+    const std::string filename="malformed_csv_test.csv";
+    { std::ofstream file(filename); file << "a,b,c,d,e\n\"unterminated,x,y,z,w\n"; }
+    REQUIRE_THROWS_AS(LoadCSV(filename),std::invalid_argument);
+    { std::ofstream file(filename); file << "a,b,c,d,e\n\"quoted\"tail,b,c,d,e\n"; }
+    REQUIRE_THROWS_AS(LoadCSV(filename),std::invalid_argument);
+    { std::ofstream file(filename); file << "a,b,c,d,e\nonly,two\n"; }
+    REQUIRE_THROWS_AS(LoadCSV(filename),std::invalid_argument);
+    std::remove(filename.c_str());
+}
+
+TEST_CASE("Synthetic data generation is deterministic and produces matchable dumps")
+{
+    const auto a=GenerateSyntheticDumps(100,1234);
+    const auto b=GenerateSyntheticDumps(100,1234);
+    REQUIRE(a.first.size()==100);
+    REQUIRE(a.second.size()==100);
+    REQUIRE(a.first[0].cardNumber==b.first[0].cardNumber);
+    REQUIRE(a.second[0].expiryDate==b.second[0].expiryDate);
+    const auto merge=MergeSortBasedMatch(a.first,a.second);
+    const auto counting=LinearSortBasedMatch(a.first,a.second);
+    REQUIRE(merge.size()==counting.size());
+    for(size_t i=0;i<merge.size();++i) REQUIRE(merge[i].cardNumber==counting[i].cardNumber);
+}
